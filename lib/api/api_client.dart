@@ -5,7 +5,6 @@ import 'package:dio_cache_interceptor_file_store/dio_cache_interceptor_file_stor
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_nb_net/flutter_net.dart';
 import 'package:get/get.dart' hide FormData, MultipartFile;
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/api/api_interceptor.dart';
 import 'package:oasx/api/config_transfer_models.dart';
 import 'package:oasx/config/constants.dart';
@@ -21,6 +20,7 @@ import './home_model.dart';
 import './update_info_model.dart';
 import 'dio_http_cache/dio_http_cache.dart';
 import 'package:oasx/utils/app_toast.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 part 'api_client_menu_config.dart';
 part 'api_client_config_transfer.dart';
@@ -77,7 +77,7 @@ class ApiClient {
 
   ApiClient._internal() {
     final temporaryDirectory =
-        GetStorage().read(StorageKey.temporaryDirectory.name) ?? '';
+        appStorage().read(StorageKey.temporaryDirectory.name) ?? '';
     final cacheStore = kIsWeb
         ? MemCacheStore()
         : FileCacheStore(temporaryDirectory);

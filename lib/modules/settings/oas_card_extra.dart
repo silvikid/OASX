@@ -7,9 +7,11 @@ import 'package:styled_widget/styled_widget.dart';
 
 import 'package:oasx/modules/home/updater_view.dart';
 import 'package:oasx/modules/settings/controllers/settings_controller.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 import 'package:oasx/service/screensaver_service.dart';
 import 'package:oasx/service/script_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/utils/app_toast.dart';
 
 class AutoScriptButton extends StatelessWidget {
   const AutoScriptButton({super.key});
@@ -210,6 +212,95 @@ class ScreensaverIdleSelector extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// 配置文件选择：`.ge`（默认，自己用）或 `.gs`（原版用）。
+///
+/// 两个 OASX 各读一份，OAS 根路径就不会互相覆盖。切换后重启生效。
+class StorageProfileSelector extends StatelessWidget {
+  const StorageProfileSelector({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String?>(
+      future: currentStorageFilePath(),
+      builder: (context, snapshot) {
+        final activePath = snapshot.data ?? '';
+        final activeName = activePath.isEmpty
+            ? currentStorageProfile.fileName
+            : activePath.split(RegExp(r'[\\/]')).last;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonHideUnderline(
+              child: DropdownButton<StorageProfile>(
+                value: currentStorageProfile,
+                isDense: true,
+                borderRadius: BorderRadius.circular(9),
+                items: [
+                  for (final profile in StorageProfile.values)
+                    DropdownMenuItem<StorageProfile>(
+                      value: profile,
+                      child: Text(
+                        profile.label,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                ],
+                onChanged: (next) => _onChanged(context, next),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '当前：$activeName（改完需重启）',
+              style: const TextStyle(fontSize: 11),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _onChanged(BuildContext context, StorageProfile? next) async {
+    if (next == null || next == currentStorageProfile) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        clipBehavior: Clip.antiAlias,
+        title: const Text('切换配置文件？'),
+        content: Text(
+          '改用 ${next.label}。\n\n'
+          '两个文件各自保留，不会删除或覆盖。需要重启 OASX 才生效，'
+          '重启后 OAS 根路径会跟着变成那份配置里的值。',
+          style: const TextStyle(fontSize: 13, height: 1.55),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('切换'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    final ok = await writeStorageProfile(next);
+    if (!context.mounted) {
+      return;
+    }
+    showToast(
+      ok ? '已切换' : '切换失败',
+      ok ? '${next.label}，重启 OASX 后生效' : '写配置失败，检查文档目录权限',
+    );
   }
 }
 

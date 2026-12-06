@@ -79,6 +79,21 @@ class OasSettingsCard extends StatelessWidget {
           right: ScreensaverIdleSelector(),
         ),
         const SettingItem(
+          left: Row(
+            children: [
+              Text('配置文件'),
+              SizedBox(width: 5),
+              Tooltip(
+                message:
+                    '选择读写哪个配置文件。两个 OASX 副本用不同的文件，'
+                    'OAS 根路径就不会互相覆盖。切换后需重启生效。',
+                child: Icon(Icons.help_outline, size: 16),
+              ),
+            ],
+          ),
+          right: StorageProfileSelector(),
+        ),
+        const SettingItem(
           left: Text('首页日期分布起始'),
           right: DashboardWeekOrderSelector(),
         ),

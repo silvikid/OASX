@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/modules/common/models/storage_key.dart';
 import 'package:oasx/modules/settings/controllers/settings_controller.dart';
 import 'package:oasx/service/app_exit_unload_handler_io.dart'
     if (dart.library.html) 'package:oasx/service/app_exit_unload_handler_web.dart';
 import 'package:oasx/utils/platform_utils.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 /// Coordinates OAS shutdown behavior during application exit.
 class AppExitService extends GetxService with WidgetsBindingObserver {
   /// Stores the persisted exit shutdown preference.
-  final GetStorage _storage = GetStorage();
+  final AppStorageFile _storage = appStorage();
 
   /// Tracks whether OAS should be shut down when OASX exits.
   final RxBool shutdownOasOnExit = false.obs;

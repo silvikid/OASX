@@ -2,15 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/modules/common/models/storage_key.dart';
 import 'package:oasx/translation/i18n_content.dart';
 import 'package:oasx/utils/platform_utils.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:oasx/utils/app_toast.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 class AutoStartService extends GetxService {
-  final _storage = GetStorage();
+  final _storage = appStorage();
 
   final enableLaunchAtStartup = false.obs;
   final isApplying = false.obs;

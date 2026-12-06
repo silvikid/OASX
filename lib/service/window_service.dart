@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/modules/common/models/storage_key.dart';
 import 'package:oasx/modules/common/models/window_state.dart';
 import 'package:oasx/modules/common/widgets/exit_confirm_dialog.dart';
@@ -11,6 +10,7 @@ import 'package:oasx/service/app_exit_service.dart';
 import 'package:oasx/service/system_tray_service.dart';
 import 'package:oasx/utils/platform_utils.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 part 'window_service_exit.dart';
 
@@ -19,7 +19,7 @@ const Size _minimumWindowsWindowSize = Size(260, 420);
 
 class WindowService extends GetxService with WindowListener {
   // ignore: unused_field
-  final _storage = GetStorage();
+  final _storage = appStorage();
   final Completer<void> _readyCompleter = Completer<void>();
   Future<void> get ready => _readyCompleter.future;
 

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:process_run/shell.dart';
 
 import 'package:oasx/api/api_client.dart';
@@ -15,6 +14,7 @@ import 'package:oasx/modules/server/models/oas_pythonw_cleaner.dart';
 import 'package:oasx/modules/settings/controllers/settings_controller.dart';
 import 'package:oasx/service/locale_service.dart';
 import 'package:oasx/service/script_service.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 class ServerController extends GetxController with LogMixin {
   @override
@@ -26,7 +26,7 @@ class ServerController extends GetxController with LogMixin {
   final deployContent = ''.obs;
   final autoLoginAfterDeploy = false.obs;
   final isDeployLoading = false.obs;
-  final _storage = GetStorage();
+  final _storage = appStorage();
   Shell? shell;
   var shellController = ShellLinesController();
   var shellErrorController = ShellLinesController();

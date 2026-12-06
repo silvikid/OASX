@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/api/api_client.dart';
 import 'package:oasx/modules/common/controllers/progress_snackbar_controller.dart';
 import 'package:oasx/modules/common/models/storage_key.dart';
@@ -16,13 +15,14 @@ import 'package:oasx/utils/time_utils.dart';
 import 'package:oasx/modules/log/script_log_controller.dart';
 import 'package:oasx/modules/log/script_log_browser_controller.dart';
 import 'package:oasx/utils/app_toast.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 part 'script_service_ws.dart';
 part 'script_service_auto.dart';
 part 'script_service_config.dart';
 
 class ScriptService extends GetxService {
-  final _storage = GetStorage();
+  final _storage = appStorage();
   final wsService = Get.find<WebSocketService>();
   final scriptModelMap = <String, ScriptModel>{}.obs;
   final scriptOrderList = <String>[].obs;

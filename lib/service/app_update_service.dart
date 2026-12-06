@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/api/api_client.dart';
 import 'package:oasx/api/github_release_model.dart';
 import 'package:oasx/config/constants.dart';
@@ -20,11 +19,12 @@ import 'package:oasx/utils/platform_utils.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:oasx/utils/app_toast.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 /// Owns app-release discovery, download, and install handoff.
 class AppUpdateService extends GetxService {
   /// Stores the last successful release check timestamp.
-  final GetStorage _storage = GetStorage();
+  final AppStorageFile _storage = appStorage();
 
   /// Tracks whether an in-app install flow is running.
   final RxBool isInstalling = false.obs;

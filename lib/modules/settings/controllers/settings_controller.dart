@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/api/api_client.dart';
 import 'package:oasx/config/global.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
@@ -14,9 +13,10 @@ import 'package:oasx/translation/i18n_content.dart';
 import 'package:oasx/utils/check_version.dart';
 import 'package:oasx/utils/platform_utils.dart';
 import 'package:oasx/utils/app_toast.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 class SettingsController extends GetxController {
-  final storage = GetStorage();
+  final storage = appStorage();
 
   late String temporaryDirectory;
   final autoLoginAfterDeploy = false.obs;

@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
 import 'package:oasx/modules/common/models/storage_key.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 /// 屏保模式的进入/退出与空闲计时。
 ///
@@ -11,7 +11,7 @@ import 'package:oasx/modules/common/models/storage_key.dart';
 /// 页面的。`main.dart` 在最外层挂 Listener / KeyboardListener，所有鼠标移动、
 /// 点击、按键都喂给 [noteActivity]；这里只负责计时和开关状态。
 class ScreensaverService extends GetxService {
-  final _storage = GetStorage();
+  final _storage = appStorage();
 
   /// 是否正在显示屏保。
   final isActive = false.obs;
@@ -49,6 +49,9 @@ class ScreensaverService extends GetxService {
   /// 鼠标划过（hover / pointerMove）不算——手托在鼠标上或桌子轻碰一下都会
   /// 产生移动事件，把它当活动会让屏保在人离开后永远进不来。
   /// 屏保退出判定：只认点击、滚动、Esc。
+  ///
+  /// 幂等——同一次点击会经过外层 Listener 和覆盖层两处，重复调用不会
+  /// 让退场动画播两遍（[exit] 有 isActive 判断兜着）。
   void noteActivity() {
     final now = DateTime.now();
     final since = now.difference(_lastActivity);

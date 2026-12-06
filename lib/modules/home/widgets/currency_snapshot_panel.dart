@@ -1,7 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:intl/intl.dart';
 import 'package:oasx/api/api_client.dart';
 import 'package:oasx/config/app_colors.dart';
@@ -9,6 +8,7 @@ import 'package:oasx/config/app_skin.dart';
 import 'package:oasx/modules/common/widgets/soft_surface.dart';
 import 'package:oasx/modules/common/models/storage_key.dart';
 import 'package:oasx/modules/home/models/currency_snapshot_models.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 const _kCurrencyPadding = 12.0;
 const _kCurrencyCardSpacing = 8.0;
@@ -82,7 +82,7 @@ class _CurrencySnapshotPanelState extends State<CurrencySnapshotPanel> {
   static final NumberFormat _amountFormat = NumberFormat('#,###');
   static final DateFormat _dateFormat = DateFormat('MM-dd HH:mm');
 
-  final GetStorage _storage = GetStorage();
+  final AppStorageFile _storage = appStorage();
 
   CurrencyHistory? _history;
   bool _loading = true;

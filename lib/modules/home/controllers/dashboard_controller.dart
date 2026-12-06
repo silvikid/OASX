@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/api/api_client.dart';
 import 'package:oasx/modules/common/models/config_drag_payload.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
@@ -17,6 +16,7 @@ import 'package:oasx/utils/time_utils.dart';
 import 'package:oasx/modules/args/index.dart';
 import 'package:oasx/modules/server/index.dart';
 import 'package:oasx/utils/app_toast.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 part 'dashboard_controller_linking.dart';
 part 'dashboard_controller_drag_copy.dart';
@@ -36,10 +36,10 @@ abstract class HomeDashboardStorage {
 /// Default storage backed by GetStorage.
 class GetStorageHomeDashboardStorage implements HomeDashboardStorage {
   /// Creates one GetStorage-backed adapter.
-  GetStorageHomeDashboardStorage() : _storage = GetStorage();
+  GetStorageHomeDashboardStorage() : _storage = appStorage();
 
   /// Underlying persistent store.
-  final GetStorage _storage;
+  final AppStorageFile _storage;
 
   @override
   dynamic read(String key) {

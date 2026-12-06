@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/config/app_colors.dart';
 import 'package:oasx/config/app_skin.dart';
 import 'package:oasx/config/theme.dart' show darkTheme, lightTheme, themeFor;
@@ -13,6 +12,7 @@ import 'package:oasx/modules/settings/controllers/settings_controller.dart';
 import 'package:oasx/service/app_exit_service.dart';
 import 'package:oasx/service/autostart_service.dart';
 import 'package:oasx/service/app_update_service.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 import 'package:oasx/service/locale_service.dart';
 import 'package:oasx/service/screensaver_service.dart';
 import 'package:oasx/service/script_service.dart';
@@ -212,37 +212,35 @@ class _ActivityWatcherState extends State<_ActivityWatcher> {
     if (_service == null) {
       return widget.child;
     }
-    // 空闲判定只认「点击」和「滚动」，不认鼠标划过。
+    // 这层结构必须恒定，不能根据 isActive 换分支。
     //
-    // 鼠标只是放在桌上被轻轻碰到、或者手托在鼠标上，都会产生 hover /
-    // pointerMove；把它们也算成活动，屏保在人不看屏幕时永远进不去。
-    // 屏保自身的退出由它自己的 Listener 处理（点击 / 滚动 / Esc），这里
-    // 不做任何 hover 转发——否则从别的屏幕把鼠标挪过来就会立刻关掉屏保。
-    return Obx(() {
-      if (_service!.isActive.value) {
-        // 屏保开着时整层输入不再拦截，交给覆盖层自己判断。
-        return widget.child;
-      }
-      return Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => _service!.noteActivity(),
-        onPointerSignal: (_) => _service!.noteActivity(),
-        child: NotificationListener<ScrollNotification>(
-          onNotification: (_) {
+    // 之前这里包了个 Obx：屏保开着时直接返回 child，关掉时返回
+    // Listener(child)。两种分支的 widget 类型不同，Flutter 会认为这是两棵
+    // 不同的树，把 child 整个卸载重建——于是 _ScreensaverHost 的 State 被
+    // 丢掉，退场动画还没开始播就没了。
+    //
+    // 现在不管开没开屏保，都是同一个 Listener 包着，State 活得下来。
+    // 屏保开着时的点击由覆盖层自己的 Listener 处理，外层这个也会收到，
+    // 两边都调 noteActivity，是幂等的。
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _service!.noteActivity(),
+      onPointerSignal: (_) => _service!.noteActivity(),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (_) {
+          _service!.noteActivity();
+          return false;
+        },
+        child: Focus(
+          focusNode: _focusNode,
+          onKeyEvent: (node, event) {
             _service!.noteActivity();
-            return false;
+            return KeyEventResult.ignored;
           },
-          child: Focus(
-            focusNode: _focusNode,
-            onKeyEvent: (node, event) {
-              _service!.noteActivity();
-              return KeyEventResult.ignored;
-            },
-            child: widget.child,
-          ),
+          child: widget.child,
         ),
-      );
-    });
+      ),
+    );
   }
 }
 
@@ -307,11 +305,12 @@ class _ScreensaverHostState extends State<_ScreensaverHost>
         _visible = true;
         _exiting = false;
       });
-      _controller.duration = const Duration(milliseconds: 260);
+      // 进场比退场快一点：落下要干脆，抽走可以慢半拍更有"收起来"的感觉。
+      _controller.duration = const Duration(milliseconds: 320);
       _controller.forward(from: 0);
       return;
     }
-    // 退场：像把整块屏幕往上抽走。时间比进场稍长，动作才看得出是"抽"。
+    // 退场：像把整块屏幕往上抽走。
     setState(() => _exiting = true);
     _controller.duration = const Duration(milliseconds: 380);
     _controller.reverse().whenComplete(() {
@@ -340,13 +339,15 @@ class _ScreensaverHostState extends State<_ScreensaverHost>
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
-                final t = Curves.easeOutCubic.transform(_controller.value);
-                // 进场：从下方 8% 处轻轻向上就位；退场：整块向上抽出屏幕。
-                final dy = _exiting ? -(1 - t) * 1.02 : (1 - t) * 0.08;
-                // 退场时先压暗再抽走，避免硬边出现在顶部。
-                final opacity = _exiting
-                    ? (t * 1.45).clamp(0.0, 1.0)
-                    : t;
+                // dy 用「离目标的距离」算，不是用进度算。
+                //
+                // 之前写成 -(value * 1.02)：进场时 value 从 0 到 1，位移反而
+                // 从 0 跑到 -1.02，等于刚出现就往上滑走了，和退出一个方向。
+                // 正确的是 -(1 - value)：进场从屏幕上方外部（-1.02）落到 0，
+                // 退出时 value 归零，又从 0 抽回到 -1.02。
+                final dy = -(1 - _controller.value) * 1.02;
+                // 进场时快速淡入，免得一块硬边从顶部扫下来；退场时也靠它淡掉。
+                final opacity = (_controller.value * 1.6).clamp(0.0, 1.0);
                 return Opacity(
                   opacity: opacity,
                   child: FractionalTranslation(
@@ -371,7 +372,13 @@ class GlobalBehavior extends MaterialScrollBehavior {
 }
 
 Future<void> initService() async {
-  await GetStorage.init();
+  // 先确定这次读哪份配置文件，再起服务。
+  //
+  // 这里**不再调用 GetStorage.init()**：配置文件已经由 app_storage 自己
+  // 直接读写 JSON 文件（因为 get_storage 的文件名后缀写死成 .gs，没法读
+  // `.ge`）。如果还留着它，它会在同一目录另建一份 GetStorage.gs，
+  // 和我们的存储层各写各的，设置就会"改了不生效"。
+  await resolveAppStorageContainer();
 
   Get.put(SettingsController(), permanent: true);
   Get.put(AppExitService(), permanent: true);

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 import 'package:oasx/api/api_client.dart';
 import 'package:oasx/modules/common/models/storage_key.dart';
+import 'package:oasx/service/app_storage/app_storage.dart';
 
 class LocaleService extends GetxService {
-  final _storage = GetStorage();
+  final _storage = appStorage();
   final language = 'zh-CN'.obs;
 
   final fallbackLocale = const Locale('zh', 'CN');
