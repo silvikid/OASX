@@ -12,6 +12,8 @@ import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/modules/home/models/dashboard_task_helpers.dart';
 import 'package:oasx/modules/home/models/script_statistics_models.dart';
 import 'package:oasx/modules/common/widgets/skin_picker_dialog.dart';
+import 'package:oasx/modules/common/widgets/restart_oas_button.dart';
+import 'package:oasx/modules/screensaver/screensaver_overlay.dart';
 import 'package:oasx/modules/common/widgets/soft_surface.dart';
 import 'package:oasx/modules/home/widgets/currency_snapshot_panel.dart';
 import 'package:oasx/modules/home/widgets/log_center_panel.dart';
@@ -820,14 +822,12 @@ class _DashboardHeader extends StatelessWidget {
               controller: controller,
               scriptService: scriptService,
             ),
-            Text(
-              formatHhMm(now),
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.text2,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+            const SizedBox(width: 8),
+            // 重启 OAS：结束服务后直接把进程重新拉起来，不跑部署/更新。
+            const RestartOasButton(),
+            const SizedBox(width: 10),
+            // 时间本身就是屏保入口，不再单独占一格按钮。
+            _ScreensaverClockTrigger(now: now),
           ],
         ],
       ),
@@ -855,6 +855,40 @@ class _DashboardHeader extends StatelessWidget {
     await ConfigActions.showDeleteDialog(
       scriptService: scriptService,
       name: name,
+    );
+  }
+}
+
+/// 顶栏右侧的时间：既是时钟，也是屏保入口。
+///
+/// 原来这里只是一段静态文字。做成可点之后不再单独加一个按钮——顶栏图标
+/// 已经不少了，而"点时间进屏保"本身符合直觉。悬停时给一点底色和指针，
+/// 让人看得出它是能点的。
+class _ScreensaverClockTrigger extends StatelessWidget {
+  const _ScreensaverClockTrigger({required this.now});
+
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: '屏保模式（大时钟 + 任务状态）',
+      waitDuration: const Duration(milliseconds: 350),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(7),
+        onTap: enterScreensaver,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Text(
+            formatHhMm(now),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppColors.text2,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

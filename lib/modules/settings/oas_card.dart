@@ -53,6 +53,32 @@ class OasSettingsCard extends StatelessWidget {
           onTap: killServer,
         ),
         const SettingItem(
+          left: Row(
+            children: [
+              Text('重启OAS服务'),
+              SizedBox(width: 5),
+              Tooltip(
+                message: '结束当前 OAS 进程后重新拉起，不执行部署和更新',
+                child: Icon(Icons.help_outline, size: 16),
+              ),
+            ],
+          ),
+          right: RestartOasSettingButton(),
+        ),
+        const SettingItem(
+          left: Row(
+            children: [
+              Text('屏保自动进入'),
+              SizedBox(width: 5),
+              Tooltip(
+                message: '无操作若干分钟后自动进入屏保（大时钟 + 任务状态）；关掉则不自动进入',
+                child: Icon(Icons.help_outline, size: 16),
+              ),
+            ],
+          ),
+          right: ScreensaverIdleSelector(),
+        ),
+        const SettingItem(
           left: Text('首页日期分布起始'),
           right: DashboardWeekOrderSelector(),
         ),

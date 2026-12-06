@@ -7,6 +7,7 @@ import 'package:styled_widget/styled_widget.dart';
 
 import 'package:oasx/modules/home/updater_view.dart';
 import 'package:oasx/modules/settings/controllers/settings_controller.dart';
+import 'package:oasx/service/screensaver_service.dart';
 import 'package:oasx/service/script_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
 
@@ -107,6 +108,109 @@ void killServer() {
     }),
     barrierDismissible: false,
   );
+}
+
+/// 设置页的「重启 OAS」按钮：走和顶栏同一个 [SettingsController.restartServer]。
+class RestartOasSettingButton extends StatelessWidget {
+  const RestartOasSettingButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = Get.find<SettingsController>();
+    return Obx(() {
+      final busy = controller.isRestartingServer.value;
+      return OutlinedButton.icon(
+        onPressed: busy ? null : _confirmAndRestart,
+        icon: busy
+            ? const SizedBox(
+                width: 13,
+                height: 13,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.restart_alt_rounded, size: 15),
+        label: Text(busy ? '重启中…' : '重启'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 32),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
+      );
+    });
+  }
+
+  Future<void> _confirmAndRestart() async {
+    final context = Get.context ?? Get.key.currentContext;
+    if (context == null) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        clipBehavior: Clip.antiAlias,
+        title: const Text('重启 OAS 服务？'),
+        content: const Text(
+          '会结束当前的 OAS 进程再重新拉起，运行中的脚本任务会被中断。'
+          '不执行部署和更新，通常十几秒到一分钟。',
+          style: TextStyle(fontSize: 13, height: 1.55),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('重启'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await Get.find<SettingsController>().restartServer();
+    }
+  }
+}
+
+/// 屏保自动进入的等待分钟数；0 = 不自动进入。
+class ScreensaverIdleSelector extends StatelessWidget {
+  const ScreensaverIdleSelector({super.key});
+
+  /// 10 分钟是默认值，和 [ScreensaverService.defaultValue] 保持一致。
+  static const Map<int, String> _options = <int, String>{
+    0: '关闭',
+    1: '1 分钟',
+    3: '3 分钟',
+    5: '5 分钟',
+    10: '10 分钟（默认）',
+    15: '15 分钟',
+    30: '30 分钟',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final service = Get.find<ScreensaverService>();
+    return Obx(() {
+      final value = service.idleMinutes.value;
+      return DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          value: _options.containsKey(value) ? value : ScreensaverService.defaultValue,
+          isDense: true,
+          borderRadius: BorderRadius.circular(9),
+          items: [
+            for (final entry in _options.entries)
+              DropdownMenuItem<int>(
+                value: entry.key,
+                child: Text(entry.value, style: const TextStyle(fontSize: 13)),
+              ),
+          ],
+          onChanged: (next) {
+            if (next != null) {
+              service.setIdleMinutes(next);
+            }
+          },
+        ),
+      );
+    });
+  }
 }
 
 class AutoScriptDialogContent extends StatelessWidget {

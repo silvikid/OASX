@@ -24,4 +24,5 @@ enum StorageKey {
   currencyOrder,
   dashboardWeekOrder,
   skin,
+  screensaverIdleMinutes,
 }

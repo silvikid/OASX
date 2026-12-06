@@ -8,11 +8,13 @@ import 'package:oasx/config/app_colors.dart';
 import 'package:oasx/config/app_skin.dart';
 import 'package:oasx/config/theme.dart' show darkTheme, lightTheme, themeFor;
 import 'package:oasx/modules/common/widgets/skin_backdrop.dart';
+import 'package:oasx/modules/screensaver/screensaver_overlay.dart';
 import 'package:oasx/modules/settings/controllers/settings_controller.dart';
 import 'package:oasx/service/app_exit_service.dart';
 import 'package:oasx/service/autostart_service.dart';
 import 'package:oasx/service/app_update_service.dart';
 import 'package:oasx/service/locale_service.dart';
+import 'package:oasx/service/screensaver_service.dart';
 import 'package:oasx/service/script_service.dart';
 import 'package:oasx/service/system_tray_service.dart';
 import 'package:oasx/service/theme_service.dart';
@@ -84,12 +86,16 @@ class OASXApp extends StatelessWidget {
                           const Color(0xFF000000))
                     : AppColors.bg;
                 return SkinBackdrop(
-                  child: _ThemeFadeOverlay(
-                    brightness: resolved.brightness,
-                    background: background,
-                    child: Theme(
-                      data: resolved,
-                      child: child ?? const SizedBox.shrink(),
+                  child: _ActivityWatcher(
+                    child: _ScreensaverHost(
+                      child: _ThemeFadeOverlay(
+                        brightness: resolved.brightness,
+                        background: background,
+                        child: Theme(
+                          data: resolved,
+                          child: child ?? const SizedBox.shrink(),
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -169,6 +175,193 @@ class _FadeAway extends StatelessWidget {
   }
 }
 
+/// 把整窗的输入转发给 [ScreensaverService]，用于屏保的空闲计时与自动退出。
+///
+/// 挂在这一层（而不是某个页面）是因为空闲判定要看全局输入：切到设置页、
+/// 拖动窗口、弹窗里点按钮都算"有人在用"。桌面版额外监听按键，网页预览里
+/// 键盘同样有效，两处都用同一个 [PointerScanner] 之外的轻量 Listener。
+class _ActivityWatcher extends StatefulWidget {
+  const _ActivityWatcher({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ActivityWatcher> createState() => _ActivityWatcherState();
+}
+
+class _ActivityWatcherState extends State<_ActivityWatcher> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'screensaver-activity');
+  ScreensaverService? _service;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Get.isRegistered<ScreensaverService>()) {
+      _service = Get.find<ScreensaverService>();
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_service == null) {
+      return widget.child;
+    }
+    // 空闲判定只认「点击」和「滚动」，不认鼠标划过。
+    //
+    // 鼠标只是放在桌上被轻轻碰到、或者手托在鼠标上，都会产生 hover /
+    // pointerMove；把它们也算成活动，屏保在人不看屏幕时永远进不去。
+    // 屏保自身的退出由它自己的 Listener 处理（点击 / 滚动 / Esc），这里
+    // 不做任何 hover 转发——否则从别的屏幕把鼠标挪过来就会立刻关掉屏保。
+    return Obx(() {
+      if (_service!.isActive.value) {
+        // 屏保开着时整层输入不再拦截，交给覆盖层自己判断。
+        return widget.child;
+      }
+      return Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _service!.noteActivity(),
+        onPointerSignal: (_) => _service!.noteActivity(),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            _service!.noteActivity();
+            return false;
+          },
+          child: Focus(
+            focusNode: _focusNode,
+            onKeyEvent: (node, event) {
+              _service!.noteActivity();
+              return KeyEventResult.ignored;
+            },
+            child: widget.child,
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// 屏保的挂载点：`isActive` 一开就把 [ScreensaverOverlay] 盖在整个应用上面。
+///
+/// 放在这里而不是 `showDialog`，是因为屏保有两种进入方式（点时间、空闲自动
+/// 进入）。走全局开关就只有一条渲染路径，也不会在路由栈里留一层 dialog。
+///
+/// 退出时不能立刻把覆盖层摘掉——那样动画还没开始就没东西可画了。所以这里
+/// 自己压住"可见"状态，等反向动画播完再卸载。
+class _ScreensaverHost extends StatefulWidget {
+  const _ScreensaverHost({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ScreensaverHost> createState() => _ScreensaverHostState();
+}
+
+class _ScreensaverHostState extends State<_ScreensaverHost>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+
+  ScreensaverService? _service;
+  Worker? _activeWorker;
+  bool _visible = false;
+
+  /// 正在往外播退场动画。退场期间覆盖层不接输入，否则拖动的最后一下会
+  /// 被这层吃掉，用户会觉得点空了。
+  bool _exiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Get.isRegistered<ScreensaverService>()) {
+      return;
+    }
+    _service = Get.find<ScreensaverService>();
+    _visible = _service!.isActive.value;
+    if (_visible) {
+      _controller.value = 1;
+    }
+    _activeWorker = ever<bool>(_service!.isActive, _handleActiveChanged);
+  }
+
+  @override
+  void dispose() {
+    _activeWorker?.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleActiveChanged(bool active) {
+    if (!mounted) {
+      return;
+    }
+    if (active) {
+      setState(() {
+        _visible = true;
+        _exiting = false;
+      });
+      _controller.duration = const Duration(milliseconds: 260);
+      _controller.forward(from: 0);
+      return;
+    }
+    // 退场：像把整块屏幕往上抽走。时间比进场稍长，动作才看得出是"抽"。
+    setState(() => _exiting = true);
+    _controller.duration = const Duration(milliseconds: 380);
+    _controller.reverse().whenComplete(() {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _visible = false;
+        _exiting = false;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_service == null) {
+      return widget.child;
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        if (_visible)
+          IgnorePointer(
+            ignoring: _exiting,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final t = Curves.easeOutCubic.transform(_controller.value);
+                // 进场：从下方 8% 处轻轻向上就位；退场：整块向上抽出屏幕。
+                final dy = _exiting ? -(1 - t) * 1.02 : (1 - t) * 0.08;
+                // 退场时先压暗再抽走，避免硬边出现在顶部。
+                final opacity = _exiting
+                    ? (t * 1.45).clamp(0.0, 1.0)
+                    : t;
+                return Opacity(
+                  opacity: opacity,
+                  child: FractionalTranslation(
+                    translation: Offset(0, dy),
+                    child: const ScreensaverOverlay(),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class GlobalBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
@@ -182,6 +375,7 @@ Future<void> initService() async {
 
   Get.put(SettingsController(), permanent: true);
   Get.put(AppExitService(), permanent: true);
+  Get.put(ScreensaverService(), permanent: true);
   if (PlatformUtils.isDesktop) {
     Get.put(SystemTrayService(), permanent: true);
   }
