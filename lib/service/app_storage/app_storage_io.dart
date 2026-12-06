@@ -30,7 +30,7 @@ AppStorageFile appStorage() {
   final dir = _cachedDir;
   if (dir == null) {
     // 正常路径下 resolveAppStorageContainer 已建好；这里兜底避免空指针。
-    return AppStorageFile(file: File(StorageProfile.defaultValue.fileName));
+    return AppStorageFile(fileName: StorageProfile.defaultValue.fileName);
   }
   return _storage = AppStorageFile(file: _fileFor(_profile, dir));
 }
@@ -45,7 +45,7 @@ Future<String> resolveAppStorageContainer() async {
   return _storage!.path;
 }
 
-/// 切档位。只写一个记录文件，不动任何配置内容——`.gs` 和 `.ge` 各自留着。
+/// 切档位。只写一个记录文件，不动配置内容——`.gs` 和 `.ge` 各自留着。
 Future<bool> writeStorageProfile(StorageProfile profile) async {
   try {
     final dir = _cachedDir ?? await getApplicationDocumentsDirectory();
@@ -59,7 +59,7 @@ Future<bool> writeStorageProfile(StorageProfile profile) async {
   }
 }
 
-/// 某个档位对应的文件路径，设置页里显示用。
+/// 某个档位对应的文件路径，设置页显示用。
 Future<String?> storagePathFor(StorageProfile profile) async {
   try {
     final dir = _cachedDir ?? await getApplicationDocumentsDirectory();
