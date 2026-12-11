@@ -227,8 +227,19 @@ class _ActivityWatcherState extends State<_ActivityWatcher> {
       onPointerDown: (_) => _service!.noteActivity(),
       onPointerSignal: (_) => _service!.noteActivity(),
       child: NotificationListener<ScrollNotification>(
-        onNotification: (_) {
-          _service!.noteActivity();
+        onNotification: (notification) {
+          // 只把**用户拖动**产生的滚动算作活动。
+          //
+          // 日志面板在任务运行时会把新日志自动滚到底部（jumpTo/animateTo），
+          // 那些滚动同样会发出 ScrollNotification。以前这里不区分来源，
+          // 结果任务一跑、日志一滚，屏保就莫名退出了。
+          //
+          // dragDetails 只有真实拖拽（拖动滚动条、触摸拖动）才非空；
+          // 程序化滚动它是 null。鼠标滚轮走 onPointerSignal，不经过这里。
+          if (notification is ScrollUpdateNotification &&
+              notification.dragDetails != null) {
+            _service!.noteActivity();
+          }
           return false;
         },
         child: Focus(
