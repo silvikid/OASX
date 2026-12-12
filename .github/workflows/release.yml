@@ -135,59 +135,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      # windows-2022 镜像移除了 PATH 里的 unzip（2026-12 前后开始），
-      # 而 subosito/flutter-action 在 Windows 上用 bash 调 `unzip` 解压 SDK，
-      # 找不到就 exit 127，整个构建在第一步就挂掉。
+      # windows-2022 镜像不再提供 unzip（2026-12 前后开始），而
+      # subosito/flutter-action 在 Windows 上用 bash 调 `unzip` 解压 Flutter SDK，
+      # 找不到就 exit 127，整个构建在第一步挂掉。
       #
-      # 处理办法：现场编译一个真正的 unzip.exe。runner 上一定有 .NET Framework
-      # 自带的 csc.exe，用 System.IO.Compression 实现解压，不依赖任何外部程序。
-      # 为什么不用 .bat 包装：bash 无法执行 .bat，flutter-action 走的是 bash。
+      # 处理办法：用 runner 必有的 csc.exe 编译 .github/ci/UnzipTool.cs，
+      # 生成 unzip.exe 并补进 PATH。不用 .bat 包装是因为 bash 无法执行 .bat。
       - name: Provide unzip
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'unzip-provided'
           New-Item -ItemType Directory -Path $dir -Force | Out-Null
-          $cs = Join-Path $dir 'unzip.cs'
           $exe = Join-Path $dir 'unzip.exe'
-
-          $source = @'
-using System;
-using System.IO;
-using System.IO.Compression;
-
-class Program {
-    static int Main(string[] args) {
-        string zip = null, dest = ".";
-        for (int i = 0; i < args.Length; i++) {
-            string a = args[i];
-            if (a == "-d" && i + 1 < args.Length) { dest = args[++i]; continue; }
-            if (a == "-o" || a == "-q" || a == "-qq" || a == "-n") continue;
-            if (a.StartsWith("-")) continue;
-            if (zip == null) zip = a;
-        }
-        if (zip == null) { Console.Error.WriteLine("usage: unzip <zip> [-d dir]"); return 9; }
-        try {
-            Directory.CreateDirectory(dest);
-            using (var archive = ZipFile.OpenRead(zip)) {
-                foreach (var entry in archive.Entries) {
-                    if (String.IsNullOrEmpty(entry.Name)) {
-                        Directory.CreateDirectory(Path.Combine(dest, entry.FullName));
-                        continue;
-                    }
-                    string target = Path.Combine(dest, entry.FullName);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    entry.ExtractToFile(target, true);
-                }
-            }
-            return 0;
-        } catch (Exception e) {
-            Console.Error.WriteLine(e.Message);
-            return 1;
-        }
-    }
-}
-'@
-          Set-Content -Path $cs -Value $source -Encoding UTF8
+          $source = Join-Path $PWD '.github/ci/UnzipTool.cs'
+          if (-not (Test-Path $source)) { throw "UnzipTool.cs not found at $source" }
 
           $csc = @(
             'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe',
@@ -195,14 +156,13 @@ class Program {
           ) | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $csc) { throw 'csc.exe not found; cannot build the unzip helper' }
 
-          & $csc /nologo /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /out:$exe $cs
+          & $csc /nologo /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /out:$exe $source
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $exe)) {
             throw "failed to compile unzip helper (exit $LASTEXITCODE)"
           }
 
           Add-Content -Path $env:GITHUB_PATH -Value $dir -Encoding utf8
           Write-Host "unzip helper ready: $exe"
-          & $exe 2>&1 | Out-Host
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
