@@ -1,4 +1,4 @@
-﻿name: Release
+name: Release
 
 on:
   push:
@@ -134,6 +134,33 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      # windows-2022 镜像移除了 PATH 里的 unzip（2026-12 前后开始），
+      # subosito/flutter-action 在 Windows 上用 bash 脚本调 unzip 解压 SDK，
+      # 找不到就 exit 127。镜像里 MSYS2 预装在 C:\msys64 但不在 PATH，
+      # 它自带 unzip，补进 PATH 即可。别依赖镜像以后改回去。
+      - name: Ensure unzip is available
+        shell: pwsh
+        run: |
+          $existing = Get-Command unzip -ErrorAction SilentlyContinue
+          if ($existing) {
+            Write-Host "unzip already on PATH: $($existing.Source)"
+            exit 0
+          }
+          $candidates = @(
+            'C:\msys64\usr\bin\unzip.exe',
+            'C:\msys64\mingw64\bin\unzip.exe',
+            'C:\Program Files\Git\usr\bin\unzip.exe',
+            'C:\Program Files\Git\mingw64\bin\unzip.exe'
+          )
+          $unzip = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $unzip) {
+            Write-Host 'Searched:'
+            $candidates | ForEach-Object { Write-Host "  $_" }
+            throw 'unzip not found; the runner image changed again'
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $unzip) -Encoding utf8
+          Write-Host "added to PATH: $unzip"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
