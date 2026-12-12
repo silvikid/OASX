@@ -1,6 +1,6 @@
-# v0.3.32
+# v0.3.33
 
 ## 修复 | Fixed
 
-- Windows 构建恢复。GitHub 的 windows-2022 镜像不再提供 unzip，Flutter 安装
-  步骤因此失败，v0.3.31 没有产出安装包。构建流程改为先补好 unzip 再安装 Flutter。
+- Windows 构建恢复。镜像不再提供 unzip，Flutter 安装步骤因此失败，v0.3.31 和
+  v0.3.32 都没有产出安装包。构建流程改为现场编译一个解压工具，不再依赖系统 unzip。
